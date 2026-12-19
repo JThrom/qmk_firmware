@@ -34,6 +34,7 @@
 #include "matrix.h"
 #include "timer.h"
 #include "wait.h"
+#include "via_matrix_state.h"
 #include "version.h" // for QMK_BUILDDATE used in EEPROM magic
 #include "nvm_via.h"
 
@@ -322,31 +323,7 @@ void raw_hid_receive(uint8_t *data, uint8_t length) {
                     break;
                 }
                 case id_switch_matrix_state: {
-                    uint8_t offset = command_data[1];
-                    uint8_t rows   = 28 / ((MATRIX_COLS + 7) / 8);
-                    uint8_t i      = 2;
-                    for (uint8_t row = 0; row < rows && row + offset < MATRIX_ROWS; row++) {
-#if defined(VIA_INSECURE)
-                        matrix_row_t value = matrix_get_row(row + offset);
-#elif defined(SECURE_ENABLE)
-                        matrix_row_t value = 0;
-                        if (secure_is_unlocked()) {
-                            value = matrix_get_row(row + offset);
-                        }
-#else
-                        matrix_row_t value = 0;
-#endif
-#if (MATRIX_COLS > 24)
-                        command_data[i++] = (value >> 24) & 0xFF;
-#endif
-#if (MATRIX_COLS > 16)
-                        command_data[i++] = (value >> 16) & 0xFF;
-#endif
-#if (MATRIX_COLS > 8)
-                        command_data[i++] = (value >> 8) & 0xFF;
-#endif
-                        command_data[i++] = value & 0xFF;
-                    }
+                    via_get_switch_matrix_state(command_data[1], &command_data[2]);
                     break;
                 }
                 case id_firmware_version: {

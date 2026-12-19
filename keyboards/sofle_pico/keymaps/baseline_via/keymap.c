@@ -1,6 +1,10 @@
 // Copyright 2023 Ryan Neff (@JellyTitan)
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#if defined(VIA_INSECURE)
+#    error "VIA_INSECURE must remain disabled for the Sofle Pico VIA profile"
+#endif
+
 #include QMK_KEYBOARD_H
 
 enum sofle_layers {

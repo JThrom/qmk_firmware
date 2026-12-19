@@ -32,6 +32,9 @@ jobs:
       - name: Test firmware image manifest helper
         run: python3 util/ci/test_firmware_image_manifest.py
 
+      - name: Test VIA matrix-state privacy
+        run: qmk test-c --test via_matrix_state
+
       - name: Build left half
         run: >-
           make BUILD_DIR=.build/ci-left
