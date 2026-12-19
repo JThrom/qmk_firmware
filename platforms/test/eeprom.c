@@ -17,8 +17,18 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "eeprom.h"
+#include "eeprom_test.h"
 
 static uint8_t buffer[TOTAL_EEPROM_BYTE_COUNT];
+static uint32_t write_count;
+
+void eeprom_test_reset_write_count(void) {
+    write_count = 0;
+}
+
+uint32_t eeprom_test_get_write_count(void) {
+    return write_count;
+}
 
 // Abort on any access outside the emulated EEPROM rather than silently reading or corrupting whatever follows the backing array.
 static uintptr_t checked_offset(const void *addr) {
@@ -36,6 +46,7 @@ uint8_t eeprom_read_byte(const uint8_t *addr) {
 
 void eeprom_write_byte(uint8_t *addr, uint8_t value) {
     buffer[checked_offset(addr)] = value;
+    write_count++;
 }
 
 uint16_t eeprom_read_word(const uint16_t *addr) {

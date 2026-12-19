@@ -35,6 +35,9 @@ jobs:
       - name: Test VIA matrix-state privacy
         run: qmk test-c --test via_matrix_state
 
+      - name: Test ordinary keypresses do not write EEPROM
+        run: qmk test-c --test eeprom_keypress
+
       - name: Build left half
         run: >-
           make BUILD_DIR=.build/ci-left
