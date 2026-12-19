@@ -1,0 +1,76 @@
+name: Sofle Pico Firmware
+
+on:
+  push:
+    branches: [sec1]
+  pull_request:
+    branches: [sec1]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sofle-pico-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build LH/RH and generate manifests
+    runs-on: ubuntu-latest
+    container: ghcr.io/qmk/qmk_cli@sha256:b7d7fa8fb4432b569931de5ad59098cb788f440ed61a62c5126746b71aee0f4a
+    timeout-minutes: 30
+
+    steps:
+      - name: Mark workspace as safe
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          submodules: recursive
+
+      - name: Test firmware image manifest helper
+        run: python3 util/ci/test_firmware_image_manifest.py
+
+      - name: Build left half
+        run: >-
+          make BUILD_DIR=.build/ci-left
+          EXTRALDFLAGS=-Llib/chibios/os/common/startup/ARMCMx/compilers/GCC/ld
+          PROGRAM_CMD=true
+          sofle_pico:baseline_via:uf2-split-left
+
+      - name: Build right half
+        run: >-
+          make BUILD_DIR=.build/ci-right
+          EXTRALDFLAGS=-Llib/chibios/os/common/startup/ARMCMx/compilers/GCC/ld
+          PROGRAM_CMD=true
+          sofle_pico:baseline_via:uf2-split-right
+
+      - name: Generate and validate image manifests
+        run: |
+          python3 util/ci/firmware_image_manifest.py \
+            --side LH \
+            --map .build/ci-left/sofle_pico_baseline_via.map \
+            --bin .build/ci-left/sofle_pico_baseline_via.bin \
+            --uf2 .build/ci-left/sofle_pico_baseline_via.uf2 \
+            --mutable-start 0x101fe000 \
+            > .build/ci-left/firmware-image-manifest.json
+          python3 util/ci/firmware_image_manifest.py \
+            --side RH \
+            --map .build/ci-right/sofle_pico_baseline_via.map \
+            --bin .build/ci-right/sofle_pico_baseline_via.bin \
+            --uf2 .build/ci-right/sofle_pico_baseline_via.uf2 \
+            --mutable-start 0x101fe000 \
+            > .build/ci-right/firmware-image-manifest.json
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: sofle-pico-firmware-${{ github.sha }}
+          if-no-files-found: error
+          path: |
+            .build/ci-left/sofle_pico_baseline_via.bin
+            .build/ci-left/sofle_pico_baseline_via.uf2
+            .build/ci-left/firmware-image-manifest.json
+            .build/ci-right/sofle_pico_baseline_via.bin
+            .build/ci-right/sofle_pico_baseline_via.uf2
+            .build/ci-right/firmware-image-manifest.json
