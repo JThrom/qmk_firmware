@@ -152,6 +152,7 @@ bool            oled_initialized    = false;
 bool            oled_active         = false;
 bool            oled_scrolling      = false;
 bool            oled_inverted       = false;
+static bool     oled_initializing   = false;
 uint8_t         oled_brightness     = OLED_BRIGHTNESS;
 oled_rotation_t oled_rotation       = 0;
 uint8_t         oled_rotation_width = 0;
@@ -345,7 +346,7 @@ bool oled_init(oled_rotation_t rotation) {
         }
     }
 
-    static const uint8_t PROGMEM display_setup2[] = {I2C_CMD, COM_PINS, OLED_COM_PINS, CONTRAST, OLED_BRIGHTNESS, PRE_CHARGE_PERIOD, OLED_PRE_CHARGE_PERIOD, VCOM_DETECT, OLED_VCOM_DETECT, DISPLAY_ALL_ON_RESUME, NORMAL_DISPLAY, DEACTIVATE_SCROLL, DISPLAY_ON};
+    static const uint8_t PROGMEM display_setup2[] = {I2C_CMD, COM_PINS, OLED_COM_PINS, CONTRAST, OLED_BRIGHTNESS, PRE_CHARGE_PERIOD, OLED_PRE_CHARGE_PERIOD, VCOM_DETECT, OLED_VCOM_DETECT, DISPLAY_ALL_ON_RESUME, NORMAL_DISPLAY, DEACTIVATE_SCROLL};
     if (!oled_send_cmd_P(display_setup2, ARRAY_SIZE(display_setup2))) {
         print("display_setup2 failed\n");
         return false;
@@ -359,9 +360,25 @@ bool oled_init(oled_rotation_t rotation) {
 #endif
 
     oled_clear();
-    oled_initialized = true;
-    oled_active      = true;
-    oled_scrolling   = false;
+    oled_initialized  = true;
+    oled_active       = false;
+    oled_scrolling    = false;
+    oled_initializing = true;
+    oled_render_dirty(true);
+    oled_initializing = false;
+    if (oled_dirty) {
+        print("oled_init framebuffer clear failed\n");
+        oled_initialized = false;
+        return false;
+    }
+
+    static const uint8_t PROGMEM display_on[] = {I2C_CMD, DISPLAY_ON};
+    if (!oled_send_cmd_P(display_on, ARRAY_SIZE(display_on))) {
+        print("oled_init display on failed\n");
+        oled_initialized = false;
+        return false;
+    }
+    oled_active = true;
     return true;
 }
 
@@ -449,8 +466,10 @@ void oled_render_dirty(bool all) {
         return;
     }
 
-    // Turn on display if it is off
-    oled_on();
+    // During initialization, keep the display dark until the blank buffer is sent.
+    if (!oled_initializing) {
+        oled_on();
+    }
 
     uint8_t update_start  = 0;
     uint8_t num_processed = 0;
