@@ -38,6 +38,9 @@ jobs:
       - name: Test ordinary keypresses do not write EEPROM
         run: qmk test-c --test eeprom_keypress
 
+      - name: Audit Sofle Pico storage paths
+        run: python3 util/ci/audit_sofle_pico_storage.py
+
       - name: Build left half
         run: >-
           make BUILD_DIR=.build/ci-left
